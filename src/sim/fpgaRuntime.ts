@@ -426,7 +426,8 @@ export class FpgaRuntime {
    */
   makeCycleStepper(
     clockName: string | null,
-    polarity: 'active-high' | 'active-low' = 'active-high'
+    polarity: 'active-high' | 'active-low' = 'active-high',
+    onEdge?: (level: 0 | 1) => void
   ): () => void {
     const model = this.model;
     const info = clockName ? this.vars.get(clockName) : undefined;
@@ -434,6 +435,28 @@ export class FpgaRuntime {
     const key = info.key;
     const activeLevel: 0 | 1 = polarity === 'active-low' ? 0 : 1;
     const idleLevel: 0 | 1 = polarity === 'active-low' ? 1 : 0;
+    if (onEdge) {
+      if (typeof model.state[key] === 'number' || model.state[key] == null) {
+        return () => {
+          model.state[key] = activeLevel;
+          model.eval();
+          onEdge(activeLevel);
+          model.state[key] = idleLevel;
+          model.eval();
+          onEdge(idleLevel);
+        };
+      }
+      const activeBig = BigInt(activeLevel);
+      const idleBig = BigInt(idleLevel);
+      return () => {
+        this.setSignal(clockName!, activeBig);
+        model.eval();
+        onEdge(activeLevel);
+        this.setSignal(clockName!, idleBig);
+        model.eval();
+        onEdge(idleLevel);
+      };
+    }
     if (typeof model.state[key] === 'number' || model.state[key] == null) {
       return () => {
         model.state[key] = activeLevel;

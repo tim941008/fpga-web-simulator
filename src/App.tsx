@@ -85,6 +85,10 @@ import {
   ImportedEntry,
 } from './project/projectImport';
 import { EngineStats, RunMode, SimulationEngine } from './sim/simulationEngine';
+import {
+  MAX_WAVEFORM_TRACKED_SIGNALS,
+  WaveformTraceBuffer,
+} from './sim/waveformTrace';
 
 const HISTORY_LEN = 64;
 const IDLE_STATS: EngineStats = { state: 'idle', cycle: 0, cyclesPerSec: 0, elapsedMs: 0 };
@@ -159,6 +163,7 @@ export const App: React.FC = () => {
   const [clockLevel, setClockLevel] = useState<0 | 1>(0);
   const [signals, setSignals] = useState<Record<string, bigint>>({});
   const [history, setHistory] = useState<SignalHistoryEntry[]>([]);
+  const [traceRevision, setTraceRevision] = useState(0);
   const [backendMode, setBackendMode] = useState<BackendMode>('none');
   const [compiling, setCompiling] = useState(false);
   const [messages, setMessages] = useState<CompileMessage[]>([]);
@@ -173,6 +178,9 @@ export const App: React.FC = () => {
   const runtimeRef = useRef<FpgaRuntime | null>(null);
   const cycleRef = useRef(0);
   const clockLevelRef = useRef<0 | 1>(0);
+  const traceRecorderRef = useRef(new WaveformTraceBuffer());
+  const traceSignalNamesRef = useRef<string[]>([]);
+  const traceSampleRef = useRef<(cycle: number, level: 0 | 1) => void>(() => {});
   const matrixRef = useRef<number[][]>(createEmptyMatrixBuffer());
   const lcdStatesRef = useRef<Record<string, LcdState>>({});
   const lastMatrixSampleAtRef = useRef<number>(
@@ -183,6 +191,18 @@ export const App: React.FC = () => {
   const debounceCompileRef = useRef(false);
   const hardwareConfigRef = useRef(hardwareConfig);
   hardwareConfigRef.current = hardwareConfig;
+  traceSampleRef.current = (cycle, level) => {
+    const rt = runtimeRef.current;
+    if (!rt) return;
+    traceRecorderRef.current.record(cycle, level, (name) => rt.readSignal(name));
+  };
+  const trackTraceSignals = useCallback((names: string[]) => {
+    const accepted = names.slice(0, MAX_WAVEFORM_TRACKED_SIGNALS);
+    traceSignalNamesRef.current = accepted;
+    traceRecorderRef.current.setTrackedSignals(accepted);
+    traceSampleRef.current(cycleRef.current, clockLevelRef.current);
+    setTraceRevision((revision) => revision + 1);
+  }, []);
 
   // ------------------------------------------------------------ project analysis
   const scannedModules = useMemo(() => scanProject(projectFiles), [projectFiles]);
@@ -399,6 +419,16 @@ export const App: React.FC = () => {
       }),
     []
   );
+  const makeTraceAwareStepper = useCallback(
+    (rt: FpgaRuntime, clockName: string, polarity: 'active-high' | 'active-low') => {
+      const activeLevel: 0 | 1 = polarity === 'active-low' ? 0 : 1;
+      return rt.makeCycleStepper(clockName, polarity, (level) => {
+        const cycle = engine.cycle + (level === activeLevel ? 1 : 0);
+        traceSampleRef.current(cycle, level);
+      });
+    },
+    [engine]
+  );
 
   const pushHistory = (entries: SignalHistoryEntry[]) =>
     setHistory((h) => [...h, ...entries].slice(-HISTORY_LEN));
@@ -420,6 +450,7 @@ export const App: React.FC = () => {
     setCycleCount(s.cycle);
     setSignals(sig);
     pushHistory([{ cycle: s.cycle, halfCycle: idleLevel, values: sig }]);
+    setTraceRevision((revision) => revision + 1);
   };
 
   errorRef.current = (e: unknown) => {
@@ -436,13 +467,13 @@ export const App: React.FC = () => {
   useEffect(() => {
     const rt = runtimeRef.current;
     if (rt && clkName) {
-      const baseStep = rt.makeCycleStepper(clkName, clockPolarity);
+      const baseStep = makeTraceAwareStepper(rt, clkName, clockPolarity);
       stepRef.current = () => {
         baseStep();
         stepAllLcds((name) => rt.readSignal(name));
       };
     }
-  }, [clkName, clockPolarity, stepAllLcds]);
+  }, [clkName, clockPolarity, makeTraceAwareStepper, stepAllLcds]);
 
   const startRun = (mode: RunMode) => {
     const rt = runtimeRef.current;
@@ -453,8 +484,9 @@ export const App: React.FC = () => {
     if (clockLevelRef.current !== idleLevel) {
       rt.stepEdge(activeClk, idleLevel);
       clockLevelRef.current = idleLevel;
+      traceSampleRef.current(cycleRef.current, idleLevel);
     }
-    const baseStep = rt.makeCycleStepper(activeClk, polarity);
+    const baseStep = makeTraceAwareStepper(rt, activeClk, polarity);
     stepRef.current = () => {
       baseStep();
       stepAllLcds((name) => rt.readSignal(name));
@@ -509,6 +541,8 @@ export const App: React.FC = () => {
   const compile = useCallback(async () => {
     const seq = ++compileSeq.current;
     engine.reset();
+    traceRecorderRef.current.reset();
+    setTraceRevision((revision) => revision + 1);
     setEngineStats(IDLE_STATS);
     setBatchActive(false);
     setCompiling(true);
@@ -547,6 +581,10 @@ export const App: React.FC = () => {
     runtimeRef.current?.dispose();
     const rt = result.runtime;
     runtimeRef.current = rt;
+    traceSignalNamesRef.current = traceSignalNamesRef.current.filter((name) =>
+      rt.hasSignal(name)
+    );
+    traceRecorderRef.current.setTrackedSignals(traceSignalNamesRef.current);
     setBackendMode(rt.backend);
     setRuntimePorts(rt.ports);
     setRuntimeInternals(rt.internalSignals);
@@ -575,6 +613,8 @@ export const App: React.FC = () => {
     const sig = rt.getSignals();
     setSignals(sig);
     setHistory([{ cycle: 0, halfCycle: idleLevel, values: sig }]);
+    traceSampleRef.current(0, idleLevel);
+    setTraceRevision((revision) => revision + 1);
     matrixRef.current = createEmptyMatrixBuffer();
     const matrixCfg =
       hardwareConfigRef.current.components.find(
@@ -610,6 +650,7 @@ export const App: React.FC = () => {
     setEngineStats(nextStats);
     if (nextStats.state !== 'running' && nextStats.state !== 'paused') setBatchActive(false);
     const sig = rt.getSignals();
+    traceSampleRef.current(cycleRef.current, next);
     sampleMatrix(sig);
     publishMatrix();
     stepAllLcds((name) => sig[name] ?? 0n);
@@ -618,6 +659,7 @@ export const App: React.FC = () => {
     setCycleCount(cycleRef.current);
     setSignals(sig);
     pushHistory([{ cycle: cycleRef.current, halfCycle: next, values: sig }]);
+    setTraceRevision((revision) => revision + 1);
   };
 
   const stepFullCycle = () => {
@@ -627,10 +669,14 @@ export const App: React.FC = () => {
     const activeLevel: 0 | 1 = polarity === 'active-low' ? 0 : 1;
     const idleLevel: 0 | 1 = polarity === 'active-low' ? 1 : 0;
     if (clkName) {
-      if (clockLevelRef.current !== idleLevel) rt.stepEdge(clkName, idleLevel);
+      if (clockLevelRef.current !== idleLevel) {
+        rt.stepEdge(clkName, idleLevel);
+        traceSampleRef.current(cycleRef.current, idleLevel);
+      }
       rt.stepEdge(clkName, activeLevel);
       cycleRef.current += 1;
       const hi = rt.getSignals();
+      traceSampleRef.current(cycleRef.current, activeLevel);
       sampleMatrix(hi);
       rt.stepEdge(clkName, idleLevel);
     } else {
@@ -643,6 +689,7 @@ export const App: React.FC = () => {
     setEngineStats(nextStats);
     if (nextStats.state !== 'running' && nextStats.state !== 'paused') setBatchActive(false);
     const lo = rt.getSignals();
+    traceSampleRef.current(cycleRef.current, idleLevel);
     sampleMatrix(lo);
     publishMatrix();
     stepAllLcds((name) => lo[name] ?? 0n);
@@ -651,6 +698,7 @@ export const App: React.FC = () => {
     setCycleCount(cycleRef.current);
     setSignals(lo);
     pushHistory([{ cycle: cycleRef.current, halfCycle: idleLevel, values: lo }]);
+    setTraceRevision((revision) => revision + 1);
   };
 
   // ------------------------------------------------------------- inputs
@@ -664,11 +712,13 @@ export const App: React.FC = () => {
     rt.setSignal(signalName, update(cur));
     rt.eval();
     const sig = rt.getSignals();
+    traceSampleRef.current(cycleRef.current, clockLevelRef.current);
     sampleMatrix(sig);
     publishMatrix();
     stepAllLcds((name) => sig[name] ?? 0n);
     publishLcdStates();
     setSignals(sig);
+    setTraceRevision((revision) => revision + 1);
 
     if (!running || !clkName) {
       pushHistory([
@@ -702,6 +752,10 @@ export const App: React.FC = () => {
     setCycleCount(0);
     setSignals(sig);
     setHistory([{ cycle: 0, halfCycle: idleLevel, values: sig }]);
+    traceRecorderRef.current.reset();
+    traceRecorderRef.current.setTrackedSignals(traceSignalNamesRef.current);
+    traceSampleRef.current(0, idleLevel);
+    setTraceRevision((revision) => revision + 1);
     matrixRef.current = createEmptyMatrixBuffer();
     sampleMatrix(sig);
     publishMatrix();
@@ -795,7 +849,7 @@ export const App: React.FC = () => {
 
   const errorCount = messages.filter((m) => m.severity === 'error').length;
   const warnCount = messages.length - errorCount;
-  const signalDefs = [...ports, ...runtimeInternals];
+  const signalDefs = useMemo(() => [...ports, ...runtimeInternals], [ports, runtimeInternals]);
 
   const uploadBtn = isWarm
     ? 'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 cursor-pointer transition'
@@ -1319,6 +1373,10 @@ export const App: React.FC = () => {
           signalDefs={signalDefs}
           signals={signals}
           history={history}
+          trace={traceRecorderRef.current}
+          traceRevision={traceRevision}
+          topModule={topModule}
+          onTrackSignals={trackTraceSignals}
           components={hardwareConfig.components}
           t={t}
           theme={uiTheme}
