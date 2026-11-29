@@ -13,11 +13,17 @@ import {
 } from '../config/uiPreferences';
 import { Activity, Binary, Eye } from 'lucide-react';
 import { TranslationDict } from '../i18n/translations';
+import { AdvancedWaveformPanel } from './AdvancedWaveformPanel';
+import { WaveformTraceBuffer } from '../sim/waveformTrace';
 
 interface SignalMonitorProps {
   signalDefs: PortDefinition[];
   signals: Record<string, bigint>;
   history: SignalHistoryEntry[];
+  trace: WaveformTraceBuffer;
+  traceRevision: number;
+  topModule: string;
+  onTrackSignals: (names: string[]) => void;
   components: HardwareComponentConfig[];
   t: TranslationDict;
   theme?: UiTheme;
@@ -29,6 +35,10 @@ export const SignalMonitor: React.FC<SignalMonitorProps> = ({
   signalDefs,
   signals,
   history,
+  trace,
+  traceRevision,
+  topModule,
+  onTrackSignals,
   components,
   t,
   theme = 'warm-lab',
@@ -162,6 +172,17 @@ export const SignalMonitor: React.FC<SignalMonitorProps> = ({
           </div>
         </div>
       </div>
+
+      <AdvancedWaveformPanel
+        signalDefs={signalDefs}
+        trace={trace}
+        traceRevision={traceRevision}
+        topModule={topModule}
+        radix={radix}
+        t={t}
+        theme={theme}
+        onTrackSignals={onTrackSignals}
+      />
 
       {/* Independent Scrollable Waveform Area (vertical + horizontal) */}
       <div className="max-h-[540px] overflow-auto rounded-xl border border-slate-800/90 bg-slate-950/60">

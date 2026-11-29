@@ -74,4 +74,13 @@ describe('Clock polarity and initialization (BUG-04)', () => {
     expect(edgeLog).toEqual([0, 1, 0, 1]);
     expect(state.clk).toBe(1);
   });
+
+  it('reports both evaluated clock edges when trace capture is enabled', () => {
+    const { runtime, edgeLog } = makeMockModel(0);
+    const captured: Array<0 | 1> = [];
+    runtime.makeCycleStepper('clk', 'active-high', (level) => captured.push(level))();
+
+    expect(edgeLog).toEqual([1, 0]);
+    expect(captured).toEqual([1, 0]);
+  });
 });
