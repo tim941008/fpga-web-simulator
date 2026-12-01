@@ -4,11 +4,12 @@ All notable releases of **Web FPGA Simulator** are documented here. Detailed rel
 
 ---
 
-## `v2.2.0` *(Candidate — PR #1 `feature/c2-wave-theme`)* — 2026-11-19
-- **Wave Viewer Expansion:** Configurable `Visible Signals` (`24`, `48`, `96`, `All`, persisted), `Showing X of Y signals` indicator, independent vertical/horizontal scroll container, sticky signal labels, alternating rows, and high-contrast `0`/`1`/transition waveforms.
-- **Warm FPGA Lab Theme:** Amber/Orange/Slate workbench theme with persisted `FPGA Lab` / `Classic` switcher; all simulated hardware colors (LEDs, 7-Segment, 16×16 Matrix) preserved untouched.
-- **Verification:** CI Run #18 (`44529025924`) passed (`40s`); 5/5 browser validation checks passed (`0` console/network errors).
-- Details: [docs/releases/v2.2.0-phase-c2.md](docs/releases/v2.2.0-phase-c2.md)
+## `v2.2.0` *(Released on `main`)* — 2026-12-01
+- **16×2 Character LCD (`LCD_CHARACTER`, Phase C.3):** Added realistic 16×2 LCD display supporting **SMIMS VeriInstrument `Text LCD display`** (12-bit `DB[7:0]` / `RS` / `RW` / `EN` / `RST`, linear 32-cell wrap, `0xFC..0xEF` commands, Character Pattern `0x00=Space..0x5E=~`) and standard **HD44780** mode, plus `Example 5: LCD Hello World` and [SMIMS_LCD_DEVELOPER_GUIDE.md](SMIMS_LCD_DEVELOPER_GUIDE.md).
+- **Waveform UX & Code Editor (Phase C.5):** Added typed `WaveformTraceBuffer` (`AdvancedWaveformPanel.tsx`) and syntax-highlighted `CodeEditor.tsx`.
+- **Wave Viewer & Warm FPGA Lab Theme (Phase C.2):** Configurable `Visible Signals` (`24`, `48`, `96`, `All`, persisted), sticky signal labels, alternating rows, high-contrast waveforms, and persisted `FPGA Lab` / `Classic` theme switcher.
+- **Project Stabilization (`BUG-01`–`BUG-17`) & SV Compatibility:** Scoped `localStorage` hardware configs per project/top module, ascending packed bit ranges (`[0:15]`), SystemVerilog `package` dependency ordering, bounded Verilator loop unrolling (`--unroll-count 256 --unroll-stmts 65536`), and [COMPATIBILITY_REPORT.md](COMPATIBILITY_REPORT.md).
+- Details: [docs/releases/v2.2.0-phase-c2.md](docs/releases/v2.2.0-phase-c2.md) | [SMIMS_LCD_DEVELOPER_GUIDE.md](SMIMS_LCD_DEVELOPER_GUIDE.md)
 
 ## `v2.1.0` *(Phase C.1 — Released on `main` `76b16a6`)* — 2026-11-19
 - **Multi-File Projects:** Multi-file, folder, ZIP, and drag-and-drop import, Project Explorer, Top Module selector, multi-directory `-I` includes in Verilator worker, and 4 multi-file example projects.

@@ -1,22 +1,22 @@
 # Pending Tasks & Roadmap (`NEXT_TASKS.md`)
 
-## Current Status (2026-11-19)
+## Current Status (`v2.2.0` — 2026-12-01)
 - **Completed:**
-  - **Phase B Architecture Redesign:** Completely removed Quartus QSF functionality (`src/parsers/qsfParser.ts`, `tests/qsf/`, QSF UI/types/state/docs) and introduced a fully customizable Hardware Component Configuration system (`CLOCK`, `SWITCH`, `KEY`, `LED`, `SEVEN_SEGMENT`, `MATRIX`).
-  - Independent 16×16 Matrix Row (`15→0` / `0→15`) and Column (`15→0` / `0→15`) bit ordering & polarity, plus editable UI Preview Default Pattern (never overwrites Verilog simulation signals).
-  - Versioned `localStorage` configuration persistence (`web_fpga_sim_hardware_config_v1`) with validation, corrupted/outdated schema recovery, and reset-to-default.
-  - Added Vitest unit test suite (`src/config/__tests__/hardwareConfig.test.ts`) and wired `npm test` into GitHub Actions (`.github/workflows/deploy.yml`).
-  - *(Note: Local host lacks Node.js/npm/git, so `npm test` and `npm run build` await execution in Node.js / GitHub Actions once authorized to push.)*
+  - **Phase B:** Removed QSF and introduced customizable `HardwareConfig` (`CLOCK`, `SWITCH`, `KEY`, `LED`, `SEVEN_SEGMENT`, `MATRIX`) with `localStorage` persistence.
+  - **Phase C.1:** Multi-file / folder / ZIP import, `ProjectExplorer`, SystemVerilog `package` topological ordering, ascending packed bit range support (`[0:15]`), and high-speed `SimulationEngine`.
+  - **Phase C.2:** Wave Viewer expansion (`24`/`48`/`96`/`All`, sticky labels, high contrast) and Warm FPGA Lab theme.
+  - **Phase C.3:** `LCD_CHARACTER` 16×2 display supporting **SMIMS VeriInstrument `Text LCD display`** (12-bit, `RST`, linear 32-cell wrap, `0xFC..0xEF`, Character Pattern `0x00..0x5E`) and **HD44780** mode, plus `Example 5: LCD Hello World`.
+  - **Phase C.5 & Stabilization:** `CodeEditor`, `WaveformTraceBuffer` / `AdvancedWaveformPanel`, `BUG-01`–`BUG-17` fixes, bounded Verilator loop unrolling, and large-project compatibility audit (`COMPATIBILITY_REPORT.md`).
 
 ---
 
 ## Remaining Enhancement Backlog (Future Features)
 
-1. **Wide Vector (>64-Bit) Support in `FpgaRuntime` (`LIM-002`, `LIM-003`)**
-   - Extend `FpgaRuntime` and `HDLModuleJS` fallback to expose packed ports wider than 64 bits via multi-word `Uint32Array` reads/writes.
-2. **Memory Array Inspector Tab (`LIM-004`)**
+1. **SystemVerilog Packed/Unpacked Structs (`typedef struct`)**
+   - Add `<memberdtype>` lowering in `VerilogXMLParser` (`src/vendor/8bitworkshop/hdl/vxmlparser.ts`) so `typedef struct packed` packets can be simulated.
+2. **Wide Vector (>64-Bit) Support in `FpgaRuntime` (`LIM-002`, `LIM-003`)**
+   - Extend `FpgaRuntime` and `HDLModuleJS` to expose packed ports wider than 64 bits via multi-word `Uint32Array` reads/writes.
+3. **Memory Array Inspector Tab (`LIM-004`)**
    - Add a dedicated RAM/ROM table viewer for 1D/2D unpacked arrays (`isArrayType(vd.dtype)`).
-3. **Multiple Active Matrix Displays & High-Frequency `runCycles` Optimization**
-   - Render multiple enabled `MATRIX` instances simultaneously on the Board tab and avoid allocating full signal snapshots on intermediate cycles during high-Hz continuous runs.
-4. **Canvas Logic Analyzer & `.vcd` Export**
-   - Upgrade `SignalMonitor.tsx` with pan/zoom timeline cursors and Value Change Dump (`.vcd`) download.
+4. **`.vcd` Waveform Export & Multiple Active Matrix Displays**
+   - Add Value Change Dump (`.vcd`) export in `SignalMonitor` / `AdvancedWaveformPanel` and simultaneous multi-`MATRIX` rendering on the Board tab.
