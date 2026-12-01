@@ -239,37 +239,37 @@ module lcd_hello_ctrl (
                 6'd2:  rom_entry = {1'b0, 8'h06}; // Entry mode: increment
                 6'd3:  rom_entry = {1'b0, 8'h01}; // Clear display
                 6'd4:  rom_entry = {1'b0, 8'h80}; // Row 0, Col 0
-                // Line 1: "Hello, FPGA!"
-                6'd5:  rom_entry = {1'b1, "H"};
-                6'd6:  rom_entry = {1'b1, "e"};
-                6'd7:  rom_entry = {1'b1, "l"};
-                6'd8:  rom_entry = {1'b1, "l"};
-                6'd9:  rom_entry = {1'b1, "o"};
-                6'd10: rom_entry = {1'b1, ","};
-                6'd11: rom_entry = {1'b1, " "};
-                6'd12: rom_entry = {1'b1, "F"};
-                6'd13: rom_entry = {1'b1, "P"};
-                6'd14: rom_entry = {1'b1, "G"};
-                6'd15: rom_entry = {1'b1, "A"};
-                6'd16: rom_entry = {1'b1, "!"};
+                // Line 1: "Hello, FPGA!" (Character Pattern table: code = ASCII - 0x20)
+                6'd5:  rom_entry = {1'b1, 8'("H") - 8'h20};
+                6'd6:  rom_entry = {1'b1, 8'("e") - 8'h20};
+                6'd7:  rom_entry = {1'b1, 8'("l") - 8'h20};
+                6'd8:  rom_entry = {1'b1, 8'("l") - 8'h20};
+                6'd9:  rom_entry = {1'b1, 8'("o") - 8'h20};
+                6'd10: rom_entry = {1'b1, 8'(",") - 8'h20};
+                6'd11: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd12: rom_entry = {1'b1, 8'("F") - 8'h20};
+                6'd13: rom_entry = {1'b1, 8'("P") - 8'h20};
+                6'd14: rom_entry = {1'b1, 8'("G") - 8'h20};
+                6'd15: rom_entry = {1'b1, 8'("A") - 8'h20};
+                6'd16: rom_entry = {1'b1, 8'("!") - 8'h20};
                 // Line 2 address: 0xC0
                 6'd17: rom_entry = {1'b0, 8'hC0};
-                // Line 2: "16x2 LCD Ready!"
-                6'd18: rom_entry = {1'b1, "1"};
-                6'd19: rom_entry = {1'b1, "6"};
-                6'd20: rom_entry = {1'b1, "x"};
-                6'd21: rom_entry = {1'b1, "2"};
-                6'd22: rom_entry = {1'b1, " "};
-                6'd23: rom_entry = {1'b1, "L"};
-                6'd24: rom_entry = {1'b1, "C"};
-                6'd25: rom_entry = {1'b1, "D"};
-                6'd26: rom_entry = {1'b1, " "};
-                6'd27: rom_entry = {1'b1, "R"};
-                6'd28: rom_entry = {1'b1, "e"};
-                6'd29: rom_entry = {1'b1, "a"};
-                6'd30: rom_entry = {1'b1, "d"};
-                6'd31: rom_entry = {1'b1, "y"};
-                6'd32: rom_entry = {1'b1, "!"};
+                // Line 2: "16x2 LCD Ready!" (Character Pattern table: code = ASCII - 0x20)
+                6'd18: rom_entry = {1'b1, 8'("1") - 8'h20};
+                6'd19: rom_entry = {1'b1, 8'("6") - 8'h20};
+                6'd20: rom_entry = {1'b1, 8'("x") - 8'h20};
+                6'd21: rom_entry = {1'b1, 8'("2") - 8'h20};
+                6'd22: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd23: rom_entry = {1'b1, 8'("L") - 8'h20};
+                6'd24: rom_entry = {1'b1, 8'("C") - 8'h20};
+                6'd25: rom_entry = {1'b1, 8'("D") - 8'h20};
+                6'd26: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd27: rom_entry = {1'b1, 8'("R") - 8'h20};
+                6'd28: rom_entry = {1'b1, 8'("e") - 8'h20};
+                6'd29: rom_entry = {1'b1, 8'("a") - 8'h20};
+                6'd30: rom_entry = {1'b1, 8'("d") - 8'h20};
+                6'd31: rom_entry = {1'b1, 8'("y") - 8'h20};
+                6'd32: rom_entry = {1'b1, 8'("!") - 8'h20};
                 default: rom_entry = {1'b0, 8'h00};
             endcase
         end

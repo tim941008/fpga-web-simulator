@@ -343,6 +343,7 @@ export function createNewComponentConfig(
         rstSignalName: rstPort?.name ?? '',
         rstPolarity: 'active-high',
         backlight: 'green',
+        charEncoding: 'pattern-00',
       };
     }
   }
@@ -391,6 +392,7 @@ export function createLcdHelloWorldHardwareConfig(): HardwareConfigSchema {
         rstSignalName: 'rst',
         rstPolarity: 'active-high',
         backlight: 'green',
+        charEncoding: 'pattern-00',
       },
     ],
   };

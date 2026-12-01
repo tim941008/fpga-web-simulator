@@ -1,4 +1,4 @@
-import { LcdCharacterComponentConfig } from '../types/hardwareConfig';
+import { LcdCharacterComponentConfig, LcdCharEncoding } from '../types/hardwareConfig';
 
 export const LCD_ROWS = 2;
 export const LCD_COLS = 16;
@@ -25,11 +25,18 @@ export interface LcdState {
   prevEn: 0 | 1;
   writeCount: number;
   lastCommand: number | null;
+  charEncoding: LcdCharEncoding;
 }
 
-export function createInitialLcdState(): LcdState {
+function blankByteFor(encoding: LcdCharEncoding): number {
+  return encoding === 'ascii' ? 0x20 : 0x00;
+}
+
+export function createInitialLcdState(
+  charEncoding: LcdCharEncoding = 'pattern-00'
+): LcdState {
   return {
-    ddram: new Array<number>(LCD_DDRAM_SIZE).fill(0x20),
+    ddram: new Array<number>(LCD_DDRAM_SIZE).fill(blankByteFor(charEncoding)),
     cursorAddr: 0,
     displayShift: 0,
     increment: true,
@@ -40,6 +47,7 @@ export function createInitialLcdState(): LcdState {
     prevEn: 0,
     writeCount: 0,
     lastCommand: null,
+    charEncoding,
   };
 }
 
@@ -76,7 +84,7 @@ export function applyLcdWrite(state: LcdState, rs: 0 | 1, rawByte: number): void
   state.lastCommand = byte;
   if (byte === 0x01) {
     // Clear Display
-    state.ddram.fill(0x20);
+    state.ddram.fill(blankByteFor(state.charEncoding));
     state.cursorAddr = 0;
     state.displayShift = 0;
     state.increment = true;
@@ -121,7 +129,7 @@ export function applyLcdWrite(state: LcdState, rs: 0 | 1, rawByte: number): void
  */
 export function stepLcdState(state: LcdState, sample: LcdSignalSample): void {
   if (sample.rst === 1) {
-    state.ddram.fill(0x20);
+    state.ddram.fill(blankByteFor(state.charEncoding));
     state.cursorAddr = 0;
     state.displayShift = 0;
     state.increment = true;
@@ -171,13 +179,20 @@ export function cloneLcdState(state: LcdState): LcdState {
   };
 }
 
-export function decodeLcdChar(code: number): string {
+export function decodeLcdChar(
+  code: number,
+  encoding: LcdCharEncoding = 'pattern-00'
+): string {
   const c = code & 0xff;
+  if (encoding === 'pattern-00') {
+    // Character pattern table: 0x00 = space (' ') .. 0x5E = '~', 0x5F..0xFF = space
+    if (c <= 0x5e) return String.fromCharCode(c + 0x20);
+    return ' ';
+  }
   if (c >= 0x20 && c <= 0x7d) return String.fromCharCode(c);
   if (c === 0x7e) return '→';
   if (c === 0x7f) return '←';
   if (c === 0xdf) return '°';
-  if (c < 0x20) return ' ';
   return ' ';
 }
 
@@ -198,8 +213,8 @@ export function getLcdDisplayView(state: LcdState): LcdDisplayView {
   const row1: string[] = [];
   for (let col = 0; col < LCD_COLS; col++) {
     const offset = (state.displayShift + col) % LCD_DDRAM_LINE_LEN;
-    row0.push(decodeLcdChar(state.ddram[offset]));
-    row1.push(decodeLcdChar(state.ddram[LCD_DDRAM_LINE_LEN + offset]));
+    row0.push(decodeLcdChar(state.ddram[offset], state.charEncoding));
+    row1.push(decodeLcdChar(state.ddram[LCD_DDRAM_LINE_LEN + offset], state.charEncoding));
   }
 
   let cursor: { row: 0 | 1; col: number } | null = null;

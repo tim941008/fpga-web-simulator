@@ -342,7 +342,7 @@ export const App: React.FC = () => {
       const next: Record<string, LcdState> = {};
       for (const comp of comps) {
         if (comp.type === 'LCD_CHARACTER') {
-          next[comp.id] = createInitialLcdState();
+          next[comp.id] = createInitialLcdState(comp.charEncoding ?? 'pattern-00');
         }
       }
       lcdStatesRef.current = next;
@@ -355,9 +355,10 @@ export const App: React.FC = () => {
     const comps = hardwareConfigRef.current.components;
     for (const comp of comps) {
       if (!comp.enabled || comp.type !== 'LCD_CHARACTER') continue;
+      const encoding = comp.charEncoding ?? 'pattern-00';
       let st = lcdStatesRef.current[comp.id];
-      if (!st) {
-        st = createInitialLcdState();
+      if (!st || st.charEncoding !== encoding) {
+        st = createInitialLcdState(encoding);
         lcdStatesRef.current[comp.id] = st;
       }
       stepLcdState(st, extractLcdSample(comp as LcdCharacterComponentConfig, read));

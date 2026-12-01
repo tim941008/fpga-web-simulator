@@ -4,6 +4,7 @@ import vm from 'vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createInitialLcdState,
+  decodeLcdChar,
   extractLcdSample,
   getLcdDisplayView,
   stepLcdState,
@@ -49,26 +50,45 @@ function pulseWrite(
 }
 
 describe('LCD_CHARACTER HD44780 Controller (Phase C.3)', () => {
-  it('latches commands and characters on EN falling edge only when RW=0', () => {
-    const st = createInitialLcdState();
+  it('decodes the Character Pattern table (0x00=space .. 0x5E=~, 0x5F..0xFF=space) by default and supports ascii mode', () => {
+    expect(decodeLcdChar(0x00)).toBe(' ');
+    expect(decodeLcdChar(0x01)).toBe('!');
+    expect(decodeLcdChar(0x10)).toBe('0');
+    expect(decodeLcdChar(0x19)).toBe('9');
+    expect(decodeLcdChar(0x20)).toBe('@');
+    expect(decodeLcdChar(0x21)).toBe('A');
+    expect(decodeLcdChar(0x3a)).toBe('Z');
+    expect(decodeLcdChar(0x41)).toBe('a');
+    expect(decodeLcdChar(0x5a)).toBe('z');
+    expect(decodeLcdChar(0x5e)).toBe('~');
+    expect(decodeLcdChar(0x5f)).toBe(' ');
+    expect(decodeLcdChar(0xff)).toBe(' ');
 
-    // Holding EN=1 should not latch yet
-    stepLcdState(st, { data: 0x41, rs: 1, rw: 0, en: 1, rst: 0 });
+    // Standard ASCII mode remains selectable
+    expect(decodeLcdChar(0x41, 'ascii')).toBe('A');
+    expect(decodeLcdChar(0x20, 'ascii')).toBe(' ');
+  });
+
+  it('latches commands and characters on EN falling edge only when RW=0', () => {
+    const st = createInitialLcdState('pattern-00');
+
+    // Holding EN=1 should not latch yet (0x21 = 'A')
+    stepLcdState(st, { data: 0x21, rs: 1, rw: 0, en: 1, rst: 0 });
     expect(st.writeCount).toBe(0);
 
     // Falling edge EN 1 -> 0 latches 'A'
-    stepLcdState(st, { data: 0x41, rs: 1, rw: 0, en: 0, rst: 0 });
+    stepLcdState(st, { data: 0x21, rs: 1, rw: 0, en: 0, rst: 0 });
     expect(st.writeCount).toBe(1);
     expect(getLcdDisplayView(st).lines[0].join('').trimEnd()).toBe('A');
 
     // RW=1 (read) should be ignored even on falling edge
-    pulseWrite(st, 1, 0x42, 1);
+    pulseWrite(st, 1, 0x22, 1);
     expect(st.writeCount).toBe(1);
     expect(getLcdDisplayView(st).lines[0].join('').trimEnd()).toBe('A');
   });
 
   it('supports DDRAM addressing (row 0 = 0x80, row 1 = 0xC0), clear (0x01), display off/on, and cursor', () => {
-    const st = createInitialLcdState();
+    const st = createInitialLcdState('ascii');
     pulseWrite(st, 0, 0x0e); // Display ON, Cursor visible
     for (const ch of 'LINE1') pulseWrite(st, 1, ch.charCodeAt(0));
     pulseWrite(st, 0, 0xc0); // Row 1 Col 0

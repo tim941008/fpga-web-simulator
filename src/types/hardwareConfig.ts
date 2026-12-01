@@ -8,6 +8,7 @@ export type HardwareComponentType =
   | 'LCD_CHARACTER';
 
 export type LcdBacklightTheme = 'green' | 'amber' | 'blue';
+export type LcdCharEncoding = 'pattern-00' | 'ascii';
 
 export type BitOrder = 'msb-to-lsb' | 'lsb-to-msb';
 export type MatrixBitOrder = '15-to-0' | '0-to-15';
@@ -123,6 +124,8 @@ export interface LcdCharacterComponentConfig extends HardwareComponentBase {
   rstSignalName: string;
   rstPolarity: SignalPolarity;
   backlight: LcdBacklightTheme;
+  /** Character ROM encoding: 'pattern-00' (0x00=space..0x5E=~, 0x5F..0xFF=space) or 'ascii'. */
+  charEncoding?: LcdCharEncoding;
 }
 
 export type HardwareComponentConfig =
