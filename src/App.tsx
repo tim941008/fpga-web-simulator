@@ -363,7 +363,10 @@ export const App: React.FC = () => {
       const next: Record<string, LcdState> = {};
       for (const comp of comps) {
         if (comp.type === 'LCD_CHARACTER') {
-          next[comp.id] = createInitialLcdState(comp.charEncoding ?? 'pattern-00');
+          next[comp.id] = createInitialLcdState(
+            comp.charEncoding ?? 'pattern-00',
+            comp.controllerMode ?? 'veri-instrument'
+          );
         }
       }
       lcdStatesRef.current = next;
@@ -377,9 +380,10 @@ export const App: React.FC = () => {
     for (const comp of comps) {
       if (!comp.enabled || comp.type !== 'LCD_CHARACTER') continue;
       const encoding = comp.charEncoding ?? 'pattern-00';
+      const ctrlMode = comp.controllerMode ?? 'veri-instrument';
       let st = lcdStatesRef.current[comp.id];
-      if (!st || st.charEncoding !== encoding) {
-        st = createInitialLcdState(encoding);
+      if (!st || st.charEncoding !== encoding || st.controllerMode !== ctrlMode) {
+        st = createInitialLcdState(encoding, ctrlMode);
         lcdStatesRef.current[comp.id] = st;
       }
       stepLcdState(st, extractLcdSample(comp as LcdCharacterComponentConfig, read));

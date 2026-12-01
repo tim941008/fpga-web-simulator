@@ -344,6 +344,7 @@ export function createNewComponentConfig(
         rstPolarity: 'active-high',
         backlight: 'green',
         charEncoding: 'pattern-00',
+        controllerMode: 'veri-instrument',
       };
     }
   }
@@ -393,6 +394,7 @@ export function createLcdHelloWorldHardwareConfig(): HardwareConfigSchema {
         rstPolarity: 'active-high',
         backlight: 'green',
         charEncoding: 'pattern-00',
+        controllerMode: 'veri-instrument',
       },
     ],
   };

@@ -17,6 +17,7 @@ import {
   KeyBehavior,
   LcdBacklightTheme,
   LcdCharEncoding,
+  LcdControllerMode,
   LedColorTheme,
   MatrixBitOrder,
   SevenSegmentBitMap,
@@ -411,6 +412,24 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
                     >
                       <option value="pattern-00">{t.lcdEncodingPattern00}</option>
                       <option value="ascii">{t.lcdEncodingAscii}</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      {t.lcdControllerModeField}
+                    </label>
+                    <select
+                      value={comp.controllerMode ?? 'veri-instrument'}
+                      onChange={(e) =>
+                        updateComponent(comp.id, {
+                          ...comp,
+                          controllerMode: e.target.value as LcdControllerMode,
+                        })
+                      }
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-mono text-slate-100"
+                    >
+                      <option value="veri-instrument">{t.lcdModeVeriInstrument}</option>
+                      <option value="hd44780">{t.lcdModeHd44780}</option>
                     </select>
                   </div>
                 </div>

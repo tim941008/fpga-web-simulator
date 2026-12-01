@@ -87,8 +87,8 @@ describe('LCD_CHARACTER HD44780 Controller (Phase C.3)', () => {
     expect(getLcdDisplayView(st).lines[0].join('').trimEnd()).toBe('A');
   });
 
-  it('supports DDRAM addressing (row 0 = 0x80, row 1 = 0xC0), clear (0x01), display off/on, and cursor', () => {
-    const st = createInitialLcdState('ascii');
+  it('supports DDRAM addressing (row 0 = 0x80, row 1 = 0xC0), clear (0x01), display off/on, and cursor in HD44780 mode', () => {
+    const st = createInitialLcdState('ascii', 'hd44780');
     pulseWrite(st, 0, 0x0e); // Display ON, Cursor visible
     for (const ch of 'LINE1') pulseWrite(st, 1, ch.charCodeAt(0));
     pulseWrite(st, 0, 0xc0); // Row 1 Col 0
@@ -139,8 +139,53 @@ describe('LCD_CHARACTER HD44780 Controller (Phase C.3)', () => {
       rst_n: 0n, // active-low asserted
     };
     stepLcdState(st, extractLcdSample(cfg, (n) => sigMap[n] ?? 0n));
-    expect(st.writeCount).toBe(0);
+    expect(st.cursorAddr).toBe(0);
     expect(getLcdDisplayView(st).lines[0].join('').trim()).toBe('');
+  });
+
+  it('SMIMS VeriInstrument acceptance test: linear 2x16 wrap, RST=1 clear, 0xFC..0xEF commands, and multi-page redraw without shift', () => {
+    const st = createInitialLcdState('pattern-00', 'veri-instrument');
+    const writePatternStr = (text: string) => {
+      for (const ch of text) {
+        pulseWrite(st, 1, (ch.charCodeAt(0) - 0x20) & 0xff);
+      }
+    };
+
+    // Case 1: RST=1 for 1 tick -> RS=0, DB=0xFC -> 32 chars
+    stepLcdState(st, { data: 0, rs: 0, rw: 0, en: 0, rst: 1 });
+    stepLcdState(st, { data: 0, rs: 0, rw: 0, en: 0, rst: 0 });
+    pulseWrite(st, 0, 0xfc); // Hide cursor
+    writePatternStr('LEVEL CLEAR!    PRESS START NEXT');
+
+    let view = getLcdDisplayView(st);
+    expect(view.lines[0].join('')).toBe('LEVEL CLEAR!    ');
+    expect(view.lines[1].join('')).toBe('PRESS START NEXT');
+    expect(view.cursor).toBeNull();
+
+    // Case 2: Redraw page 2 with RST=1 -> 0xFC -> 32 chars (no residue or offset)
+    stepLcdState(st, { data: 0, rs: 0, rw: 0, en: 0, rst: 1 });
+    stepLcdState(st, { data: 0, rs: 0, rw: 0, en: 0, rst: 0 });
+    pulseWrite(st, 0, 0xfc);
+    writePatternStr('LEVEL: 02       ENERGY: 060     ');
+
+    view = getLcdDisplayView(st);
+    expect(view.lines[0].join('')).toBe('LEVEL: 02       ');
+    expect(view.lines[1].join('')).toBe('ENERGY: 060     ');
+
+    // Control commands: 0xFD show cursor, 0xFF blink cursor, 0xFB char blink, 0xF7 invert, 0xEF default
+    pulseWrite(st, 0, 0xfd);
+    expect(st.cursorVisible).toBe(true);
+    expect(st.cursorBlink).toBe(false);
+    pulseWrite(st, 0, 0xff);
+    expect(st.cursorVisible).toBe(true);
+    expect(st.cursorBlink).toBe(true);
+    pulseWrite(st, 0, 0xfb);
+    expect(st.charBlink).toBe(true);
+    pulseWrite(st, 0, 0xf7);
+    expect(st.charInvert).toBe(true);
+    pulseWrite(st, 0, 0xef);
+    expect(st.charBlink).toBe(false);
+    expect(st.charInvert).toBe(false);
   });
 });
 

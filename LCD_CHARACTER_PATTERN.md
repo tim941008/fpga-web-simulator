@@ -25,7 +25,27 @@
 
 ---
 
-## 2. 程式碼修改摘要
+## 2. 控制器模式：SMIMS VeriInstrument `Text LCD display`（2×16, 12-bit，預設）
+
+為完整相容 **SMIMS VeriInstrument `Text LCD display`** 硬體行為，預設控制器模式（`controllerMode: 'veri-instrument'`）採用以下規格：
+
+1. **獨立 `RST` 腳清屏歸零**：`rst === 1` 時立即清空 32 格顯示緩衝區並將游標歸回 `(0, 0)`。
+2. **2×16（32 格）線性緩衝區（無 40-col 隱藏區）**：
+   - 第 1 行固定顯示 `buf[0..15]`，第 2 行固定顯示 `buf[16..31]`。
+   - 寫完第 1 行第 16 格（`cursor = 15`）後，下一字元自動換行寫入第 2 行第 1 格（`cursor = 16`），寫滿 32 格後繞回 `0`。
+3. **專屬控制指令（`RS = 0, R/W = 0`，於 `EN: 1 → 0` 負緣觸發）**：
+   - `0xFC`：隱藏游標（Hide Cursor）
+   - `0xFD`：顯示游標（Show Cursor）
+   - `0xFF`：顯示並閃爍游標（Blink Cursor）
+   - `0xFB`：字元閃爍（Character Blink）
+   - `0xF7`：字元反白（Character Invert）
+   - `0xEF`：恢復預設字元顯示（Default Character）
+
+> 若使用標準 HD44780（`0x01`/`0x80`/`0xC0`），可在 Hardware Configuration 面板將 **Controller Mode / 控制器模式** 切換為 `Standard HD44780 (2×40 DDRAM)`。
+
+---
+
+## 3. 程式碼修改摘要
 
 1. **型別擴充**（[src/types/hardwareConfig.ts](file:///c:/Users/User/Desktop/SIM_QQ/src/types/hardwareConfig.ts)）
    - 新增 `LcdCharEncoding = 'pattern-00' | 'ascii'` 與 `LcdCharacterComponentConfig.charEncoding`。
