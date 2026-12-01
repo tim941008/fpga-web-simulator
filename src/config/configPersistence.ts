@@ -11,9 +11,21 @@ export const HARDWARE_CONFIG_STORAGE_KEY = 'web_fpga_sim_hardware_config_v1';
 export const HARDWARE_CONFIG_SCOPED_STORAGE_KEY = 'web_fpga_sim_hardware_configs_v2';
 const MAX_SCOPED_ENTRIES = 32;
 
+export interface GitHubProjectOrigin {
+  kind: 'github';
+  owner: string;
+  repo: string;
+  ref: string;
+  subPath: string;
+  sourceKind?: 'tree' | 'blob';
+  commitSha?: string;
+  htmlUrl?: string;
+}
+
 export type ProjectConfigOrigin =
   | { kind: 'preset'; id: string }
   | { kind: 'example'; id: string }
+  | GitHubProjectOrigin
   | { kind: 'custom' };
 
 interface ScopedConfigStore {
@@ -299,6 +311,13 @@ export function buildHardwareConfigScopeKey(
   }
   if (origin.kind === 'example') {
     return `example:${origin.id}::top:${safeTop}`;
+  }
+  if (origin.kind === 'github') {
+    const normSub = origin.subPath
+      .replace(/\\/g, '/')
+      .replace(/^\/+|\/+$/g, '')
+      .toLowerCase();
+    return `github:${origin.owner.toLowerCase()}/${origin.repo.toLowerCase()}@${origin.ref}:${normSub}::top:${safeTop}`;
   }
   const normalizedSorted = fileNames
     .map((n) => n.replace(/\\/g, '/').replace(/^\.?\/+/, '').toLowerCase())

@@ -919,4 +919,57 @@ describe('9. Validation & Strict Persistence Guards (BUG-08, BUG-09, BUG-10)', (
     expect(bufFast[0][0]).toBeCloseTo(0.5, 4);
     expect(Math.abs(bufSlow[0][0] - bufFast[0][0])).toBeLessThan(1e-6);
   });
+
+  it('builds stable, commit-independent persistence scope keys for GitHub origins', () => {
+    const k1 = buildHardwareConfigScopeKey(
+      {
+        kind: 'github',
+        owner: 'Alice',
+        repo: 'FPGA-Labs',
+        ref: 'main',
+        subPath: 'labs/lab1/',
+        commitSha: '1111111',
+      },
+      ['top.v', 'alu.v'],
+      'top'
+    );
+    const k2 = buildHardwareConfigScopeKey(
+      {
+        kind: 'github',
+        owner: 'alice',
+        repo: 'fpga-labs',
+        ref: 'main',
+        subPath: '/labs/lab1',
+        commitSha: '2222222',
+      },
+      ['top.v', 'alu.v', 'new_helper.v'],
+      'top'
+    );
+    const kOtherBranch = buildHardwareConfigScopeKey(
+      {
+        kind: 'github',
+        owner: 'alice',
+        repo: 'fpga-labs',
+        ref: 'dev',
+        subPath: 'labs/lab1',
+      },
+      ['top.v'],
+      'top'
+    );
+    const kOtherSubdir = buildHardwareConfigScopeKey(
+      {
+        kind: 'github',
+        owner: 'alice',
+        repo: 'fpga-labs',
+        ref: 'main',
+        subPath: 'labs/lab2',
+      },
+      ['top.v'],
+      'top'
+    );
+
+    expect(k1).toBe(k2);
+    expect(k1).not.toBe(kOtherBranch);
+    expect(k1).not.toBe(kOtherSubdir);
+  });
 });

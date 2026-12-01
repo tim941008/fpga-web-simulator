@@ -1,6 +1,20 @@
 import React, { useRef, useState } from 'react';
-import { FileCode, Pencil, Trash2, RefreshCw, Eye, FolderOpen, FileArchive, FilePlus2 } from 'lucide-react';
+import {
+  FileCode,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Eye,
+  FolderOpen,
+  FileArchive,
+  FilePlus2,
+  FolderGit2,
+  ExternalLink,
+  GitBranch,
+  Loader2,
+} from 'lucide-react';
 import { ModuleInfo, ProjectDiagnostic, ProjectFile } from '../project/projectModel';
+import { GitHubProjectOrigin } from '../config/configPersistence';
 import { UiTheme } from '../config/uiPreferences';
 import { TranslationDict } from '../i18n/translations';
 
@@ -11,6 +25,8 @@ interface ProjectExplorerProps {
   activeFileId: string | null;
   topModule: string;
   topCandidates: string[];
+  githubOrigin?: GitHubProjectOrigin | null;
+  githubRefreshing?: boolean;
   theme?: UiTheme;
   t?: TranslationDict;
   onSelectFile: (id: string) => void;
@@ -20,6 +36,8 @@ interface ProjectExplorerProps {
   onAddFiles: (files: FileList) => void;
   onAddFolder: (files: FileList) => void;
   onAddZip: (files: FileList) => void;
+  onOpenGithubImport?: () => void;
+  onRefreshGithub?: () => void;
   onChangeTop: (top: string) => void;
 }
 
@@ -69,6 +87,8 @@ export const ProjectExplorer: React.FC<ProjectExplorerProps> = ({
   activeFileId,
   topModule,
   topCandidates,
+  githubOrigin = null,
+  githubRefreshing = false,
   theme = 'warm-lab',
   t,
   onSelectFile,
@@ -78,6 +98,8 @@ export const ProjectExplorer: React.FC<ProjectExplorerProps> = ({
   onAddFiles,
   onAddFolder,
   onAddZip,
+  onOpenGithubImport,
+  onRefreshGithub,
   onChangeTop,
 }) => {
   const isWarm = theme === 'warm-lab';
@@ -110,6 +132,72 @@ export const ProjectExplorer: React.FC<ProjectExplorerProps> = ({
           {files.length} {t?.filesSuffix ?? 'files'}
         </span>
       </div>
+
+      {githubOrigin && (
+        <div
+          className={`rounded-lg border px-2.5 py-2 space-y-1.5 text-[11px] ${
+            isWarm
+              ? 'bg-amber-950/20 border-amber-500/30'
+              : 'bg-emerald-950/20 border-emerald-500/30'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <FolderGit2
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isWarm ? 'text-amber-400' : 'text-emerald-400'
+                }`}
+              />
+              <span
+                className="font-mono font-semibold text-slate-100 truncate"
+                title={`${githubOrigin.owner}/${githubOrigin.repo}`}
+              >
+                {githubOrigin.owner}/{githubOrigin.repo}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {githubOrigin.htmlUrl && (
+                <a
+                  href={githubOrigin.htmlUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={btn}
+                  title={t?.githubOpenOnGithub ?? 'Open on GitHub'}
+                >
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              {onRefreshGithub && (
+                <button
+                  type="button"
+                  disabled={githubRefreshing}
+                  onClick={onRefreshGithub}
+                  className={`${btn} disabled:opacity-50`}
+                  title={t?.githubRefreshTooltip ?? 'Pull the latest commit from GitHub'}
+                >
+                  {githubRefreshing ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-slate-400">
+            <span className="inline-flex items-center gap-1 truncate max-w-full">
+              <GitBranch className="w-2.5 h-2.5 shrink-0" />
+              {githubOrigin.ref}
+              {githubOrigin.commitSha ? ` · ${githubOrigin.commitSha.slice(0, 7)}` : ''}
+            </span>
+            {githubOrigin.subPath && (
+              <span className="truncate text-slate-500" title={githubOrigin.subPath}>
+                /{githubOrigin.subPath}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       <TopModuleSelector
         topModule={topModule}
@@ -265,6 +353,18 @@ export const ProjectExplorer: React.FC<ProjectExplorerProps> = ({
           <input type="file" accept=".zip" className="hidden"
             onChange={(e) => { if (e.target.files) onAddZip(e.target.files); e.target.value = ''; }} />
         </label>
+        {onOpenGithubImport && (
+          <button
+            type="button"
+            onClick={onOpenGithubImport}
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] bg-slate-900 border border-slate-700 cursor-pointer ${
+              isWarm ? 'hover:border-amber-500/50' : 'hover:border-emerald-500/50'
+            }`}
+          >
+            <FolderGit2 className={`w-3 h-3 ${isWarm ? 'text-amber-400' : 'text-emerald-400'}`} />{' '}
+            {t?.addGithubBtn ?? 'Add GitHub'}
+          </button>
+        )}
       </div>
     </aside>
   );
