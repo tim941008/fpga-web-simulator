@@ -4,6 +4,8 @@ import {
   FolderUp,
   FolderOpen,
   FileArchive,
+  FolderGit2,
+  RefreshCw,
   Layers,
   Code2,
   Sliders,
@@ -42,11 +44,11 @@ import {
 } from './config/hardwareMapping';
 import {
   createEmptyMatrixBuffer,
-  renderPatternToMatrixBuffer,
   sampleLiveMatrixIntoBuffer,
 } from './config/matrixMapping';
 import {
   buildHardwareConfigScopeKey,
+  GitHubProjectOrigin,
   loadScopedHardwareConfig,
   ProjectConfigOrigin,
   resetScopedHardwareConfig,
@@ -60,6 +62,11 @@ import { SignalMonitor } from './components/SignalMonitor';
 import { HardwareConfigPanel } from './components/HardwareConfigPanel';
 import { CodeEditor } from './components/CodeEditor';
 import { ProjectExplorer, TopModuleSelector } from './components/ProjectExplorer';
+import {
+  formatGitHubErrorMessage,
+  GitHubImportModal,
+  GitHubImportMode,
+} from './components/GitHubImportModal';
 import {
   getInitialLanguage,
   Language,
@@ -84,6 +91,11 @@ import {
   entriesFromFiles,
   ImportedEntry,
 } from './project/projectImport';
+import {
+  buildGitHubHtmlUrl,
+  fetchGitHubProject,
+  GitHubImportResult,
+} from './project/githubImport';
 import { EngineStats, RunMode, SimulationEngine } from './sim/simulationEngine';
 import {
   MAX_WAVEFORM_TRACKED_SIGNALS,
@@ -127,6 +139,11 @@ export const App: React.FC = () => {
   /** User-chosen top module; null = auto-detect from the project */
   const [selectedTop, setSelectedTop] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [githubModalOpen, setGithubModalOpen] = useState(false);
+  const [githubModalMode, setGithubModalMode] = useState<GitHubImportMode>('replace');
+  const [githubRefreshing, setGithubRefreshing] = useState(false);
+  const [githubDirty, setGithubDirty] = useState(false);
+  const githubRefreshAbortRef = useRef<AbortController | null>(null);
 
   // ------------------------------------------------ hardware configuration (project + top scoped)
   const initialConfigBootstrap = useMemo(() => {
@@ -330,10 +347,6 @@ export const App: React.FC = () => {
   const sampleMatrix = useCallback(
     (sig: Record<string, bigint>, matrixCfg: MatrixComponentConfig | null = activeMatrixConfig) => {
       if (!matrixCfg) return;
-      if (matrixCfg.displayMode === 'pattern') {
-        matrixRef.current = renderPatternToMatrixBuffer(matrixCfg.pattern, matrixCfg);
-        return;
-      }
       const rowVal = sig[matrixCfg.row.signalName] ?? 0n;
       const colVal = sig[matrixCfg.col.signalName] ?? 0n;
       sampleLiveMatrixIntoBuffer(matrixRef.current, rowVal, colVal, matrixCfg);
@@ -390,21 +403,13 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Re-render matrix display immediately when Matrix display orientation / polarity / mode changes
+  // Re-render matrix display immediately when Matrix display orientation / polarity changes
   // without ever modifying underlying Verilog signal values.
   useEffect(() => {
     if (!activeMatrixConfig) return;
-    if (activeMatrixConfig.displayMode === 'pattern') {
-      matrixRef.current = renderPatternToMatrixBuffer(
-        activeMatrixConfig.pattern,
-        activeMatrixConfig
-      );
-      publishMatrix();
-    } else {
-      matrixRef.current = createEmptyMatrixBuffer();
-      sampleMatrix(signals, activeMatrixConfig);
-      publishMatrix();
-    }
+    matrixRef.current = createEmptyMatrixBuffer();
+    sampleMatrix(signals, activeMatrixConfig);
+    publishMatrix();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeMatrixConfig]);
 
@@ -502,7 +507,7 @@ export const App: React.FC = () => {
       typeof performance !== 'undefined' ? performance.now() : Date.now();
     sampleRef.current = () => {
       const mc = activeMatrixConfigRef.current;
-      if (!mc || mc.displayMode === 'pattern') return;
+      if (!mc) return;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const dtMs = Math.max(0, now - lastMatrixSampleAtRef.current);
       lastMatrixSampleAtRef.current = now;
@@ -770,7 +775,18 @@ export const App: React.FC = () => {
   };
 
   // ------------------------------------------------------------- project import / editing
-  const loadEntries = (entries: ImportedEntry[], mode: 'replace' | 'append') => {
+  useEffect(() => {
+    return () => {
+      githubRefreshAbortRef.current?.abort();
+    };
+  }, []);
+
+  const loadEntries = (
+    entries: ImportedEntry[],
+    mode: 'replace' | 'append',
+    originOverride?: ProjectConfigOrigin,
+    preserveSelectedTop = false
+  ) => {
     if (entries.length === 0) {
       setMessages([
         {
@@ -785,12 +801,78 @@ export const App: React.FC = () => {
     debounceCompileRef.current = false;
     setRuntimePorts(null);
     if (mode === 'replace') {
-      setProjectOrigin({ kind: 'custom' });
+      setProjectOrigin(originOverride ?? { kind: 'custom' });
+      setGithubDirty(false);
       setProjectFiles(entries.map((e) => createFile(e.name, e.content)));
-      setSelectedTop(null);
+      if (!preserveSelectedTop) {
+        setSelectedTop(null);
+      }
       setActiveFileId(null);
     } else {
+      if (projectOrigin.kind === 'github') {
+        setGithubDirty(true);
+      }
       setProjectFiles((prev) => addFiles(prev, entries));
+    }
+  };
+
+  const handleGitHubImported = (result: GitHubImportResult, mode: GitHubImportMode) => {
+    const origin: GitHubProjectOrigin = {
+      kind: 'github',
+      owner: result.owner,
+      repo: result.repo,
+      ref: result.ref,
+      subPath: result.subPath,
+      sourceKind: result.kind,
+      commitSha: result.commitSha,
+      htmlUrl: result.htmlUrl,
+    };
+    loadEntries(result.entries, mode, origin);
+  };
+
+  const handleRefreshGitHub = async () => {
+    if (projectOrigin.kind !== 'github' || githubRefreshing) return;
+    if (githubDirty && !window.confirm(t.githubDirtyConfirm)) return;
+
+    githubRefreshAbortRef.current?.abort();
+    const controller = new AbortController();
+    githubRefreshAbortRef.current = controller;
+    setGithubRefreshing(true);
+
+    try {
+      const origin = projectOrigin;
+      const isBlob = origin.sourceKind === 'blob';
+      const targetUrl = isBlob
+        ? buildGitHubHtmlUrl(origin.owner, origin.repo, origin.ref, origin.subPath, 'blob')
+        : `${origin.owner}/${origin.repo}`;
+      const result = await fetchGitHubProject(targetUrl, {
+        refOverride: origin.ref,
+        subPathOverride: isBlob ? undefined : origin.subPath || undefined,
+        signal: controller.signal,
+      });
+      const updatedOrigin: GitHubProjectOrigin = {
+        kind: 'github',
+        owner: result.owner,
+        repo: result.repo,
+        ref: result.ref,
+        subPath: result.subPath,
+        sourceKind: result.kind,
+        commitSha: result.commitSha,
+        htmlUrl: result.htmlUrl,
+      };
+      loadEntries(result.entries, 'replace', updatedOrigin, true);
+    } catch (err) {
+      setMessages([
+        {
+          severity: 'error',
+          file: null,
+          line: 0,
+          msg: formatGitHubErrorMessage(err, t),
+        },
+      ]);
+    } finally {
+      setGithubRefreshing(false);
+      githubRefreshAbortRef.current = null;
     }
   };
 
@@ -830,11 +912,13 @@ export const App: React.FC = () => {
   const handleRename = (id: string, newName: string): string | undefined => {
     const res = renameFile(projectFiles, id, newName);
     if (res.error) return res.error;
+    if (projectOrigin.kind === 'github') setGithubDirty(true);
     setProjectFiles(res.files);
     return undefined;
   };
 
   const handleDeleteFile = (id: string) => {
+    if (projectOrigin.kind === 'github') setGithubDirty(true);
     setProjectFiles((files) => deleteFile(files, id));
     if (activeFileId === id) setActiveFileId(null);
   };
@@ -957,6 +1041,7 @@ export const App: React.FC = () => {
                 if (preset) {
                   setSelectedPresetId(preset.id);
                   setProjectOrigin({ kind: 'preset', id: preset.id });
+                  setGithubDirty(false);
                   debounceCompileRef.current = false;
                   setRuntimePorts(null);
                   setActiveFileId(null);
@@ -989,6 +1074,7 @@ export const App: React.FC = () => {
                 const ex = EXAMPLE_PROJECTS.find((x) => x.id === e.target.value);
                 if (!ex) return;
                 setProjectOrigin({ kind: 'example', id: ex.id });
+                setGithubDirty(false);
                 debounceCompileRef.current = false;
                 setRuntimePorts(null);
                 setActiveFileId(null);
@@ -1063,6 +1149,40 @@ export const App: React.FC = () => {
                 }}
               />
             </label>
+            <button
+              type="button"
+              onClick={() => {
+                setGithubModalMode('replace');
+                setGithubModalOpen(true);
+              }}
+              className={uploadBtn}
+              title={t.githubBtnTooltip}
+            >
+              <FolderGit2 className={`w-4 h-4 ${isWarm ? 'text-amber-400' : 'text-emerald-400'}`} />
+              <span>{t.githubBtn}</span>
+            </button>
+            {projectOrigin.kind === 'github' && (
+              <button
+                type="button"
+                disabled={githubRefreshing}
+                onClick={() => void handleRefreshGitHub()}
+                className={`${uploadBtn} disabled:opacity-50`}
+                title={`${t.githubRefreshTooltip} (${projectOrigin.owner}/${projectOrigin.repo}@${projectOrigin.ref})`}
+              >
+                {githubRefreshing ? (
+                  <Loader2
+                    className={`w-4 h-4 animate-spin ${
+                      isWarm ? 'text-amber-400' : 'text-emerald-400'
+                    }`}
+                  />
+                ) : (
+                  <RefreshCw
+                    className={`w-4 h-4 ${isWarm ? 'text-amber-400' : 'text-emerald-400'}`}
+                  />
+                )}
+                <span>{githubRefreshing ? t.githubRefreshing : t.githubRefreshBtn}</span>
+              </button>
+            )}
 
             {/* Theme Switcher (Warm FPGA Lab / Classic) */}
             <button
@@ -1307,6 +1427,8 @@ export const App: React.FC = () => {
                 activeFileId={activeFile?.id ?? null}
                 topModule={topModule}
                 topCandidates={topCandidates}
+                githubOrigin={projectOrigin.kind === 'github' ? projectOrigin : null}
+                githubRefreshing={githubRefreshing}
                 theme={uiTheme}
                 t={t}
                 onSelectFile={setActiveFileId}
@@ -1315,11 +1437,17 @@ export const App: React.FC = () => {
                 onReplace={(id, content) => {
                   debounceCompileRef.current = false;
                   setRuntimePorts(null);
+                  if (projectOrigin.kind === 'github') setGithubDirty(true);
                   setProjectFiles((files) => replaceFile(files, id, content));
                 }}
                 onAddFiles={(l) => void importFileList(l, 'append')}
                 onAddFolder={(l) => void importFileList(l, 'append')}
                 onAddZip={(l) => void importFileList(l, 'append')}
+                onOpenGithubImport={() => {
+                  setGithubModalMode('append');
+                  setGithubModalOpen(true);
+                }}
+                onRefreshGithub={() => void handleRefreshGitHub()}
                 onChangeTop={setSelectedTop}
               />
               <div className="flex-1 min-w-0 space-y-3">
@@ -1339,6 +1467,7 @@ export const App: React.FC = () => {
                         type="button"
                         onClick={() => {
                           const f = createFile('rom_init.hex', 'A5\n5A\nF0\n0F\n');
+                          if (projectOrigin.kind === 'github') setGithubDirty(true);
                           setProjectFiles((prev) => [...prev, f]);
                           setActiveFileId(f.id);
                         }}
@@ -1366,6 +1495,7 @@ export const App: React.FC = () => {
                     if (!activeFile) return;
                     debounceCompileRef.current = true;
                     setRuntimePorts(null);
+                    if (projectOrigin.kind === 'github') setGithubDirty(true);
                     setProjectFiles((files) => replaceFile(files, activeFile.id, text));
                   }}
                 />
@@ -1387,6 +1517,15 @@ export const App: React.FC = () => {
           theme={uiTheme}
         />
       </main>
+
+      <GitHubImportModal
+        open={githubModalOpen}
+        defaultMode={githubModalMode}
+        theme={uiTheme}
+        t={t}
+        onClose={() => setGithubModalOpen(false)}
+        onImported={handleGitHubImported}
+      />
     </div>
   );
 };

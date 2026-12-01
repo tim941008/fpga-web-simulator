@@ -1,5 +1,5 @@
 import React from 'react';
-import { Grid, Sparkles, Trash2, RotateCcw } from 'lucide-react';
+import { Grid, Sparkles, Trash2 } from 'lucide-react';
 import { TranslationDict } from '../i18n/translations';
 import { UiTheme } from '../config/uiPreferences';
 import {
@@ -7,7 +7,6 @@ import {
   MatrixComponentConfig,
 } from '../types/hardwareConfig';
 import {
-  createDefaultMatrixPattern,
   mapMatrixColToBit,
   mapMatrixRowToBit,
 } from '../config/matrixMapping';
@@ -46,15 +45,6 @@ export const MatrixViewer: React.FC<MatrixViewerProps> = ({
   const isWarm = theme === 'warm-lab';
   const activeTheme = COLOR_MAP[config.color] ?? COLOR_MAP.emerald;
 
-  const handleTogglePatternPixel = (displayRow: number, displayCol: number) => {
-    if (config.displayMode !== 'pattern') return;
-    const patternRowIdx = mapMatrixRowToBit(displayRow, config.row.bitOrder, config.row.width);
-    const colBit = mapMatrixColToBit(displayCol, config.col.bitOrder, config.col.width);
-    const nextPattern = [...config.pattern];
-    nextPattern[patternRowIdx] = ((nextPattern[patternRowIdx] ?? 0) ^ (1 << colBit)) & 0xffff;
-    onUpdateConfig({ ...config, pattern: nextPattern });
-  };
-
   return (
     <div
       className={`border rounded-2xl p-5 shadow-xl flex flex-col justify-between h-full ${
@@ -83,7 +73,7 @@ export const MatrixViewer: React.FC<MatrixViewerProps> = ({
             <h2 className="text-sm font-semibold text-slate-100">
               {config.label || t.matrixTitle}
             </h2>
-            {!isConnected && config.displayMode === 'live' && (
+            {!isConnected && (
               <div className="text-[10px] font-mono text-amber-300/90">
                 {t.matrixUnconnected}
               </div>
@@ -109,55 +99,6 @@ export const MatrixViewer: React.FC<MatrixViewerProps> = ({
         </div>
       </div>
 
-      {/* Display Mode Switcher: Live Verilog vs UI Preview Pattern */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px] font-mono">
-        <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
-          <button
-            type="button"
-            onClick={() => onUpdateConfig({ ...config, displayMode: 'live' })}
-            className={`px-2 py-1 rounded-md transition ${
-              config.displayMode === 'live'
-                ? isWarm
-                  ? 'bg-amber-500/25 text-amber-200 border border-amber-500/40'
-                  : 'bg-emerald-500/25 text-emerald-200 border border-emerald-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.matrixLiveMode}
-          </button>
-          <button
-            type="button"
-            onClick={() => onUpdateConfig({ ...config, displayMode: 'pattern' })}
-            className={`px-2 py-1 rounded-md transition ${
-              config.displayMode === 'pattern'
-                ? 'bg-violet-500/25 text-violet-200 border border-violet-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.matrixPatternMode}
-          </button>
-        </div>
-
-        {config.displayMode === 'pattern' && (
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateConfig({ ...config, pattern: createDefaultMatrixPattern() })
-            }
-            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-200 transition"
-          >
-            <RotateCcw className="w-3 h-3" />
-            {t.matrixRestorePattern}
-          </button>
-        )}
-      </div>
-
-      {config.displayMode === 'pattern' && (
-        <div className="mb-3 px-2.5 py-1.5 rounded-lg bg-violet-950/40 border border-violet-500/30 text-[10px] font-mono text-violet-200">
-          {t.matrixPatternNotice}
-        </div>
-      )}
-
       {/* 16x16 LED Grid */}
       <div className="flex justify-center my-auto">
         <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 shadow-inner inline-block">
@@ -174,11 +115,8 @@ export const MatrixViewer: React.FC<MatrixViewerProps> = ({
                 return (
                   <div
                     key={`${rIdx}-${cIdx}`}
-                    onClick={() => handleTogglePatternPixel(rIdx, cIdx)}
                     title={`Display (R${rIdx}, C${cIdx}) → Bit (Row[${rowBit}], Col[${colBit}])`}
-                    className={`w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full transition-colors duration-75 ${
-                      config.displayMode === 'pattern' ? 'cursor-pointer hover:scale-110' : ''
-                    }`}
+                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full transition-colors duration-75"
                     style={{
                       backgroundColor: isLit
                         ? `rgba(${activeTheme.rgb}, ${0.25 + clamped * 0.75})`

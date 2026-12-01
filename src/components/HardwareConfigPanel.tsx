@@ -24,7 +24,6 @@ import {
   SignalPolarity,
 } from '../types/hardwareConfig';
 import { createNewComponentConfig } from '../config/defaultHardwareConfig';
-import { createDefaultMatrixPattern } from '../config/matrixMapping';
 import { TranslationDict } from '../i18n/translations';
 import { UiTheme } from '../config/uiPreferences';
 
@@ -225,7 +224,7 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
             }`}
           >
             <Plus className="w-3 h-3" />
-            {type}
+            {type === 'KEY' ? t.buttonTypeLabel : type}
           </button>
         ))}
       </div>
@@ -282,7 +281,7 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
                         : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/35'
                     }`}
                   >
-                    {comp.type}
+                    {comp.type === 'KEY' ? t.buttonTypeLabel : comp.type}
                   </span>
                   <input
                     type="text"
@@ -848,7 +847,7 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
                     </div>
                   </div>
 
-                  {/* Matrix Pattern Restore */}
+                  {/* Matrix Color */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <div className="flex items-center gap-2">
                       <span className="text-[11px] text-slate-400">{t.colorField}:</span>
@@ -869,19 +868,6 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
                         ))}
                       </select>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateComponent(comp.id, {
-                          ...comp,
-                          pattern: createDefaultMatrixPattern(),
-                        })
-                      }
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-200 text-[11px] font-mono transition"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      {t.matrixRestorePattern}
-                    </button>
                   </div>
                 </div>
               )}
