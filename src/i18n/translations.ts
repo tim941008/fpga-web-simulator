@@ -203,6 +203,9 @@ export const TRANSLATIONS = {
     lcdRstSignalField: 'Reset (rst, optional)',
     lcdRstPolarityField: 'Reset Polarity',
     lcdBacklightField: 'Backlight Theme',
+    lcdCharEncodingField: 'Character Pattern',
+    lcdEncodingPattern00: 'Pattern Table (0x00=Space .. 0x5E=~)',
+    lcdEncodingAscii: 'Standard ASCII (0x20=Space)',
   },
   'zh-TW': {
     appTitle: 'Web FPGA 數位電路模擬器',
@@ -386,6 +389,9 @@ export const TRANSLATIONS = {
     lcdRstSignalField: '重設訊號 (rst，選填)',
     lcdRstPolarityField: '重設極性',
     lcdBacklightField: '背光色系',
+    lcdCharEncodingField: '字元編碼表',
+    lcdEncodingPattern00: '字元表 (0x00=空白 .. 0x5E=~)',
+    lcdEncodingAscii: '標準 ASCII (0x20=空白)',
   },
 };
 

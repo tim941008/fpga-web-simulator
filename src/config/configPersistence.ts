@@ -114,6 +114,13 @@ function isValidComponent(item: unknown): item is HardwareComponentConfig {
     if (typeof c.rstSignalName !== 'string') return false;
     if (!VALID_POLARITIES.has(String(c.rstPolarity))) return false;
     if (!VALID_LCD_BACKLIGHTS.has(String(c.backlight))) return false;
+    if (
+      c.charEncoding !== undefined &&
+      c.charEncoding !== 'pattern-00' &&
+      c.charEncoding !== 'ascii'
+    ) {
+      return false;
+    }
     return true;
   }
 

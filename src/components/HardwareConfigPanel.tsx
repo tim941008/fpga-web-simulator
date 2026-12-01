@@ -16,6 +16,7 @@ import {
   HardwareConfigSchema,
   KeyBehavior,
   LcdBacklightTheme,
+  LcdCharEncoding,
   LedColorTheme,
   MatrixBitOrder,
   SevenSegmentBitMap,
@@ -392,6 +393,24 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
                       <option value="green">STN Green</option>
                       <option value="amber">Amber</option>
                       <option value="blue">STN Blue</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      {t.lcdCharEncodingField}
+                    </label>
+                    <select
+                      value={comp.charEncoding ?? 'pattern-00'}
+                      onChange={(e) =>
+                        updateComponent(comp.id, {
+                          ...comp,
+                          charEncoding: e.target.value as LcdCharEncoding,
+                        })
+                      }
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-mono text-slate-100"
+                    >
+                      <option value="pattern-00">{t.lcdEncodingPattern00}</option>
+                      <option value="ascii">{t.lcdEncodingAscii}</option>
                     </select>
                   </div>
                 </div>

@@ -138,7 +138,10 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 <LcdCharacterDisplay
                   key={comp.id}
                   config={comp}
-                  state={lcdStates?.[comp.id] ?? createInitialLcdState()}
+                  state={
+                    lcdStates?.[comp.id] ??
+                    createInitialLcdState(comp.charEncoding ?? 'pattern-00')
+                  }
                   signals={signals}
                   issues={issueByCompId.get(comp.id) ?? []}
                   t={t}
