@@ -259,7 +259,7 @@ export function createNewComponentConfig(
       return {
         id,
         type: 'KEY',
-        label: `KEY Buttons ${existingCount + 1}`,
+        label: `Push Buttons ${existingCount + 1}`,
         enabled: true,
         signalName: p?.name ?? '',
         width: w,
@@ -321,7 +321,7 @@ export function createNewComponentConfig(
         },
         povEnabled: true,
         color: 'emerald',
-        displayMode: rowPort && colPort ? 'live' : 'pattern',
+        displayMode: 'live',
         pattern: createDefaultMatrixPattern(),
       };
     }

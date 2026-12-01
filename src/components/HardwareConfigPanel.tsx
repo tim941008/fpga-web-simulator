@@ -47,6 +47,10 @@ const COMPONENT_TYPES: HardwareComponentType[] = [
   'LCD_CHARACTER',
 ];
 
+function formatComponentTypeLabel(type: HardwareComponentType): string {
+  return type === 'KEY' ? 'BUTTON' : type;
+}
+
 const COLORS: LedColorTheme[] = ['rose', 'emerald', 'amber', 'cyan', 'violet'];
 
 /**
@@ -224,7 +228,7 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
             }`}
           >
             <Plus className="w-3 h-3" />
-            {type === 'KEY' ? t.buttonTypeLabel : type}
+            {formatComponentTypeLabel(type)}
           </button>
         ))}
       </div>
@@ -281,7 +285,7 @@ export const HardwareConfigPanel: React.FC<HardwareConfigPanelProps> = ({
                         : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/35'
                     }`}
                   >
-                    {comp.type === 'KEY' ? t.buttonTypeLabel : comp.type}
+                    {formatComponentTypeLabel(comp.type)}
                   </span>
                   <input
                     type="text"
