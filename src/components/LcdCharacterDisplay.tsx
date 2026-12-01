@@ -86,7 +86,7 @@ export const LcdCharacterDisplay: React.FC<LcdCharacterDisplayProps> = ({
           <Monitor className="w-4 h-4 text-emerald-400" />
           <span className="font-semibold text-slate-100">{config.label}</span>
           <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400">
-            HD44780 16×2
+            {state.controllerMode === 'veri-instrument' ? 'SMIMS 16×2' : 'HD44780 16×2'}
           </span>
           {issues.length > 0 && (
             <AlertTriangle
@@ -145,12 +145,18 @@ export const LcdCharacterDisplay: React.FC<LcdCharacterDisplayProps> = ({
                       view.cursor !== null &&
                       view.cursor.row === rIdx &&
                       view.cursor.col === cIdx;
+                    const invertClass = state.charInvert ? 'invert' : '';
+                    const blinkClass = state.charBlink ? 'animate-pulse' : '';
+                    const cursorBlinkClass =
+                      isCursor && state.cursorBlink ? 'animate-pulse' : '';
                     return (
                       <div
                         key={cIdx}
                         className={`h-7 sm:h-8 flex items-center justify-center rounded-[2px] text-sm sm:text-base font-bold leading-none select-none ${
                           theme.cellBg
-                        } ${theme.text} ${isCursor ? theme.cursor : ''}`}
+                        } ${theme.text} ${invertClass} ${blinkClass} ${
+                          isCursor ? theme.cursor : ''
+                        } ${cursorBlinkClass}`}
                       >
                         {ch === ' ' ? '\u00A0' : ch}
                       </div>

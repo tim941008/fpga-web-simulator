@@ -121,6 +121,13 @@ function isValidComponent(item: unknown): item is HardwareComponentConfig {
     ) {
       return false;
     }
+    if (
+      c.controllerMode !== undefined &&
+      c.controllerMode !== 'veri-instrument' &&
+      c.controllerMode !== 'hd44780'
+    ) {
+      return false;
+    }
     return true;
   }
 

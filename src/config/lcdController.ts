@@ -1,9 +1,14 @@
-import { LcdCharacterComponentConfig, LcdCharEncoding } from '../types/hardwareConfig';
+import {
+  LcdCharacterComponentConfig,
+  LcdCharEncoding,
+  LcdControllerMode,
+} from '../types/hardwareConfig';
 
 export const LCD_ROWS = 2;
 export const LCD_COLS = 16;
+export const LCD_LINEAR_SIZE = LCD_ROWS * LCD_COLS; // 32 cells (SMIMS VeriInstrument)
 export const LCD_DDRAM_LINE_LEN = 40;
-export const LCD_DDRAM_SIZE = LCD_ROWS * LCD_DDRAM_LINE_LEN; // 80 bytes
+export const LCD_DDRAM_SIZE = LCD_ROWS * LCD_DDRAM_LINE_LEN; // 80 bytes (HD44780)
 
 export interface LcdSignalSample {
   data: number; // 8-bit unsigned (0..255)
@@ -15,17 +20,20 @@ export interface LcdSignalSample {
 
 export interface LcdState {
   ddram: number[];
-  cursorAddr: number; // 0..79 (0..39 = row 0, 40..79 = row 1)
-  displayShift: number; // 0..39
+  cursorAddr: number;
+  displayShift: number;
   increment: boolean;
   shiftOnWrite: boolean;
   displayOn: boolean;
   cursorVisible: boolean;
   cursorBlink: boolean;
+  charBlink: boolean;
+  charInvert: boolean;
   prevEn: 0 | 1;
   writeCount: number;
   lastCommand: number | null;
   charEncoding: LcdCharEncoding;
+  controllerMode: LcdControllerMode;
 }
 
 function blankByteFor(encoding: LcdCharEncoding): number {
@@ -33,25 +41,30 @@ function blankByteFor(encoding: LcdCharEncoding): number {
 }
 
 export function createInitialLcdState(
-  charEncoding: LcdCharEncoding = 'pattern-00'
+  charEncoding: LcdCharEncoding = 'pattern-00',
+  controllerMode: LcdControllerMode = 'veri-instrument'
 ): LcdState {
+  const size = controllerMode === 'veri-instrument' ? LCD_LINEAR_SIZE : LCD_DDRAM_SIZE;
   return {
-    ddram: new Array<number>(LCD_DDRAM_SIZE).fill(blankByteFor(charEncoding)),
+    ddram: new Array<number>(size).fill(blankByteFor(charEncoding)),
     cursorAddr: 0,
     displayShift: 0,
     increment: true,
     shiftOnWrite: false,
     displayOn: true,
-    cursorVisible: false,
+    cursorVisible: controllerMode === 'veri-instrument',
     cursorBlink: false,
+    charBlink: false,
+    charInvert: false,
     prevEn: 0,
     writeCount: 0,
     lastCommand: null,
     charEncoding,
+    controllerMode,
   };
 }
 
-function advanceCursor(addr: number, delta: 1 | -1): number {
+function advanceHd44780Cursor(addr: number, delta: 1 | -1): number {
   if (delta === 1) {
     if (addr === 39) return 40;
     if (addr >= 79) return 0;
@@ -63,15 +76,57 @@ function advanceCursor(addr: number, delta: 1 | -1): number {
 }
 
 /**
- * Applies a single latched HD44780 command or data write (mutates `state` in place for hot-loop speed).
+ * Applies a single latched command or data write (mutates `state` in place for hot-loop speed).
  */
 export function applyLcdWrite(state: LcdState, rs: 0 | 1, rawByte: number): void {
   const byte = rawByte & 0xff;
   state.writeCount += 1;
 
+  if (state.controllerMode === 'veri-instrument') {
+    if (rs === 0) {
+      state.lastCommand = byte;
+      switch (byte) {
+        case 0xfc:
+          state.cursorVisible = false;
+          state.cursorBlink = false;
+          break;
+        case 0xfd:
+          state.cursorVisible = true;
+          state.cursorBlink = false;
+          break;
+        case 0xff:
+          state.cursorVisible = true;
+          state.cursorBlink = true;
+          break;
+        case 0xfb:
+          state.charBlink = true;
+          break;
+        case 0xf7:
+          state.charInvert = true;
+          break;
+        case 0xef:
+          state.charBlink = false;
+          state.charInvert = false;
+          break;
+        default:
+          break;
+      }
+      return;
+    }
+
+    // Character data: write at cursor (0..31) and advance linearly with wrap
+    state.ddram[state.cursorAddr] = byte;
+    state.cursorAddr = (state.cursorAddr + 1) % LCD_LINEAR_SIZE;
+    return;
+  }
+
+  // Standard HD44780 mode
   if (rs === 1) {
     state.ddram[state.cursorAddr] = byte;
-    state.cursorAddr = advanceCursor(state.cursorAddr, state.increment ? 1 : -1);
+    state.cursorAddr = advanceHd44780Cursor(
+      state.cursorAddr,
+      state.increment ? 1 : -1
+    );
     if (state.shiftOnWrite) {
       state.displayShift =
         (state.displayShift + (state.increment ? 1 : LCD_DDRAM_LINE_LEN - 1)) %
@@ -80,29 +135,23 @@ export function applyLcdWrite(state: LcdState, rs: 0 | 1, rawByte: number): void
     return;
   }
 
-  // Command decode (RS = 0)
   state.lastCommand = byte;
   if (byte === 0x01) {
-    // Clear Display
     state.ddram.fill(blankByteFor(state.charEncoding));
     state.cursorAddr = 0;
     state.displayShift = 0;
     state.increment = true;
   } else if ((byte & 0xfe) === 0x02) {
-    // Return Home (0x02 / 0x03)
     state.cursorAddr = 0;
     state.displayShift = 0;
   } else if ((byte & 0xfc) === 0x04) {
-    // Entry Mode Set (0x04..0x07)
     state.increment = (byte & 0x02) !== 0;
     state.shiftOnWrite = (byte & 0x01) !== 0;
   } else if ((byte & 0xf8) === 0x08) {
-    // Display On/Off Control (0x08..0x0F)
     state.displayOn = (byte & 0x04) !== 0;
     state.cursorVisible = (byte & 0x02) !== 0;
     state.cursorBlink = (byte & 0x01) !== 0;
   } else if ((byte & 0xf0) === 0x10) {
-    // Cursor or Display Shift (0x10..0x1F)
     const shiftDisplay = (byte & 0x08) !== 0;
     const shiftRight = (byte & 0x04) !== 0;
     if (shiftDisplay) {
@@ -110,10 +159,12 @@ export function applyLcdWrite(state: LcdState, rs: 0 | 1, rawByte: number): void
         (state.displayShift + (shiftRight ? LCD_DDRAM_LINE_LEN - 1 : 1)) %
         LCD_DDRAM_LINE_LEN;
     } else {
-      state.cursorAddr = advanceCursor(state.cursorAddr, shiftRight ? 1 : -1);
+      state.cursorAddr = advanceHd44780Cursor(
+        state.cursorAddr,
+        shiftRight ? 1 : -1
+      );
     }
   } else if ((byte & 0x80) !== 0) {
-    // Set DDRAM Address (0x80..0xFF)
     const addr = byte & 0x7f;
     if (addr < LCD_DDRAM_LINE_LEN) {
       state.cursorAddr = addr;
@@ -124,8 +175,9 @@ export function applyLcdWrite(state: LcdState, rs: 0 | 1, rawByte: number): void
 }
 
 /**
- * Steps the HD44780 LCD state from a sampled HDL signal snapshot.
- * Resets synchronously when `sample.rst === 1`; latches writes on `en` falling edge (1 -> 0).
+ * Steps the LCD state from a sampled HDL signal snapshot.
+ * - `rst === 1`: immediately clears the display buffer and homes cursor to (0, 0).
+ * - Otherwise latches on `en` falling edge (`prevEn === 1 && en === 0`) when `rw === 0`.
  */
 export function stepLcdState(state: LcdState, sample: LcdSignalSample): void {
   if (sample.rst === 1) {
@@ -135,11 +187,13 @@ export function stepLcdState(state: LcdState, sample: LcdSignalSample): void {
     state.increment = true;
     state.shiftOnWrite = false;
     state.displayOn = true;
-    state.cursorVisible = false;
-    state.cursorBlink = false;
+    if (state.controllerMode === 'hd44780') {
+      state.cursorVisible = false;
+      state.cursorBlink = false;
+      state.charBlink = false;
+      state.charInvert = false;
+    }
     state.prevEn = sample.en;
-    state.writeCount = 0;
-    state.lastCommand = null;
     return;
   }
 
@@ -211,6 +265,21 @@ export function getLcdDisplayView(state: LcdState): LcdDisplayView {
 
   const row0: string[] = [];
   const row1: string[] = [];
+
+  if (state.controllerMode === 'veri-instrument') {
+    for (let col = 0; col < LCD_COLS; col++) {
+      row0.push(decodeLcdChar(state.ddram[col], state.charEncoding));
+      row1.push(decodeLcdChar(state.ddram[LCD_COLS + col], state.charEncoding));
+    }
+    const cursor = state.cursorVisible
+      ? {
+          row: (state.cursorAddr < LCD_COLS ? 0 : 1) as 0 | 1,
+          col: state.cursorAddr % LCD_COLS,
+        }
+      : null;
+    return { lines: [row0, row1], cursor };
+  }
+
   for (let col = 0; col < LCD_COLS; col++) {
     const offset = (state.displayShift + col) % LCD_DDRAM_LINE_LEN;
     row0.push(decodeLcdChar(state.ddram[offset], state.charEncoding));

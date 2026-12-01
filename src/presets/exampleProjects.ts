@@ -213,7 +213,7 @@ endmodule
       },
       {
         name: 'lcd_hello_ctrl.v',
-        content: `// HD44780 16x2 Character LCD Hello World Controller
+        content: `// SMIMS VeriInstrument 16x2 Text LCD Hello World Controller
 module lcd_hello_ctrl (
     input  wire       clk,
     input  wire       rst,
@@ -233,43 +233,42 @@ module lcd_hello_ctrl (
         input [5:0] k;
         begin
             case (k)
-                // Init commands (RS=0)
-                6'd0:  rom_entry = {1'b0, 8'h38}; // Function set: 8-bit, 2-line
-                6'd1:  rom_entry = {1'b0, 8'h0C}; // Display ON, cursor OFF
-                6'd2:  rom_entry = {1'b0, 8'h06}; // Entry mode: increment
-                6'd3:  rom_entry = {1'b0, 8'h01}; // Clear display
-                6'd4:  rom_entry = {1'b0, 8'h80}; // Row 0, Col 0
-                // Line 1: "Hello, FPGA!" (Character Pattern table: code = ASCII - 0x20)
-                6'd5:  rom_entry = {1'b1, 8'("H") - 8'h20};
-                6'd6:  rom_entry = {1'b1, 8'("e") - 8'h20};
-                6'd7:  rom_entry = {1'b1, 8'("l") - 8'h20};
-                6'd8:  rom_entry = {1'b1, 8'("l") - 8'h20};
-                6'd9:  rom_entry = {1'b1, 8'("o") - 8'h20};
-                6'd10: rom_entry = {1'b1, 8'(",") - 8'h20};
-                6'd11: rom_entry = {1'b1, 8'(" ") - 8'h20};
-                6'd12: rom_entry = {1'b1, 8'("F") - 8'h20};
-                6'd13: rom_entry = {1'b1, 8'("P") - 8'h20};
-                6'd14: rom_entry = {1'b1, 8'("G") - 8'h20};
-                6'd15: rom_entry = {1'b1, 8'("A") - 8'h20};
-                6'd16: rom_entry = {1'b1, 8'("!") - 8'h20};
-                // Line 2 address: 0xC0
-                6'd17: rom_entry = {1'b0, 8'hC0};
-                // Line 2: "16x2 LCD Ready!" (Character Pattern table: code = ASCII - 0x20)
-                6'd18: rom_entry = {1'b1, 8'("1") - 8'h20};
-                6'd19: rom_entry = {1'b1, 8'("6") - 8'h20};
-                6'd20: rom_entry = {1'b1, 8'("x") - 8'h20};
-                6'd21: rom_entry = {1'b1, 8'("2") - 8'h20};
-                6'd22: rom_entry = {1'b1, 8'(" ") - 8'h20};
-                6'd23: rom_entry = {1'b1, 8'("L") - 8'h20};
-                6'd24: rom_entry = {1'b1, 8'("C") - 8'h20};
-                6'd25: rom_entry = {1'b1, 8'("D") - 8'h20};
-                6'd26: rom_entry = {1'b1, 8'(" ") - 8'h20};
-                6'd27: rom_entry = {1'b1, 8'("R") - 8'h20};
-                6'd28: rom_entry = {1'b1, 8'("e") - 8'h20};
-                6'd29: rom_entry = {1'b1, 8'("a") - 8'h20};
-                6'd30: rom_entry = {1'b1, 8'("d") - 8'h20};
-                6'd31: rom_entry = {1'b1, 8'("y") - 8'h20};
-                6'd32: rom_entry = {1'b1, 8'("!") - 8'h20};
+                // Control command (RS=0): Hide Cursor (0xFC)
+                6'd0:  rom_entry = {1'b0, 8'hFC};
+                // Line 1 (cells 0..15): "Hello, FPGA!    " (code = ASCII - 0x20)
+                6'd1:  rom_entry = {1'b1, 8'("H") - 8'h20};
+                6'd2:  rom_entry = {1'b1, 8'("e") - 8'h20};
+                6'd3:  rom_entry = {1'b1, 8'("l") - 8'h20};
+                6'd4:  rom_entry = {1'b1, 8'("l") - 8'h20};
+                6'd5:  rom_entry = {1'b1, 8'("o") - 8'h20};
+                6'd6:  rom_entry = {1'b1, 8'(",") - 8'h20};
+                6'd7:  rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd8:  rom_entry = {1'b1, 8'("F") - 8'h20};
+                6'd9:  rom_entry = {1'b1, 8'("P") - 8'h20};
+                6'd10: rom_entry = {1'b1, 8'("G") - 8'h20};
+                6'd11: rom_entry = {1'b1, 8'("A") - 8'h20};
+                6'd12: rom_entry = {1'b1, 8'("!") - 8'h20};
+                6'd13: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd14: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd15: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd16: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                // Line 2 (cells 16..31): "16x2 LCD Ready! " (wraps automatically after 16 chars)
+                6'd17: rom_entry = {1'b1, 8'("1") - 8'h20};
+                6'd18: rom_entry = {1'b1, 8'("6") - 8'h20};
+                6'd19: rom_entry = {1'b1, 8'("x") - 8'h20};
+                6'd20: rom_entry = {1'b1, 8'("2") - 8'h20};
+                6'd21: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd22: rom_entry = {1'b1, 8'("L") - 8'h20};
+                6'd23: rom_entry = {1'b1, 8'("C") - 8'h20};
+                6'd24: rom_entry = {1'b1, 8'("D") - 8'h20};
+                6'd25: rom_entry = {1'b1, 8'(" ") - 8'h20};
+                6'd26: rom_entry = {1'b1, 8'("R") - 8'h20};
+                6'd27: rom_entry = {1'b1, 8'("e") - 8'h20};
+                6'd28: rom_entry = {1'b1, 8'("a") - 8'h20};
+                6'd29: rom_entry = {1'b1, 8'("d") - 8'h20};
+                6'd30: rom_entry = {1'b1, 8'("y") - 8'h20};
+                6'd31: rom_entry = {1'b1, 8'("!") - 8'h20};
+                6'd32: rom_entry = {1'b1, 8'(" ") - 8'h20};
                 default: rom_entry = {1'b0, 8'h00};
             endcase
         end

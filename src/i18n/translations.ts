@@ -173,6 +173,9 @@ export const TRANSLATIONS = {
     lcdCharEncodingField: 'Character Pattern',
     lcdEncodingPattern00: 'Pattern Table (0x00=Space .. 0x5E=~)',
     lcdEncodingAscii: 'Standard ASCII (0x20=Space)',
+    lcdControllerModeField: 'Controller Mode',
+    lcdModeVeriInstrument: 'SMIMS VeriInstrument (2×16 Linear + RST)',
+    lcdModeHd44780: 'Standard HD44780 (2×40 DDRAM)',
   },
   'zh-TW': {
     appTitle: 'Web FPGA 數位電路模擬器',
@@ -326,6 +329,9 @@ export const TRANSLATIONS = {
     lcdCharEncodingField: '字元編碼表',
     lcdEncodingPattern00: '字元表 (0x00=空白 .. 0x5E=~)',
     lcdEncodingAscii: '標準 ASCII (0x20=空白)',
+    lcdControllerModeField: '控制器模式',
+    lcdModeVeriInstrument: 'SMIMS VeriInstrument (2×16 線性 + RST)',
+    lcdModeHd44780: '標準 HD44780 (2×40 DDRAM)',
   },
 };
 

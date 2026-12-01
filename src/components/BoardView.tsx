@@ -140,7 +140,10 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   config={comp}
                   state={
                     lcdStates?.[comp.id] ??
-                    createInitialLcdState(comp.charEncoding ?? 'pattern-00')
+                    createInitialLcdState(
+                      comp.charEncoding ?? 'pattern-00',
+                      comp.controllerMode ?? 'veri-instrument'
+                    )
                   }
                   signals={signals}
                   issues={issueByCompId.get(comp.id) ?? []}

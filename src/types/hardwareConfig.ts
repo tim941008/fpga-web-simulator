@@ -9,6 +9,7 @@ export type HardwareComponentType =
 
 export type LcdBacklightTheme = 'green' | 'amber' | 'blue';
 export type LcdCharEncoding = 'pattern-00' | 'ascii';
+export type LcdControllerMode = 'veri-instrument' | 'hd44780';
 
 export type BitOrder = 'msb-to-lsb' | 'lsb-to-msb';
 export type MatrixBitOrder = '15-to-0' | '0-to-15';
@@ -126,6 +127,8 @@ export interface LcdCharacterComponentConfig extends HardwareComponentBase {
   backlight: LcdBacklightTheme;
   /** Character ROM encoding: 'pattern-00' (0x00=space..0x5E=~, 0x5F..0xFF=space) or 'ascii'. */
   charEncoding?: LcdCharEncoding;
+  /** Controller protocol: 'veri-instrument' (SMIMS 2x16 linear 32-cell + RST + 0xFC..0xEF) or 'hd44780'. */
+  controllerMode?: LcdControllerMode;
 }
 
 export type HardwareComponentConfig =
